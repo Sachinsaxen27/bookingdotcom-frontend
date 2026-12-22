@@ -12,7 +12,7 @@ import Loading from './Modal/Loading'
 import PaymentPage from './Component/DetailsOrPayment/PaymentPage'
 import PassangerBusInfoBillingPage from './Component/DetailsOrPayment/PassangerBusInfoBillingPage'
 import Profile from './Component/Profile/Profile'
-
+import BookingSuccess from './Component/DetailsOrPayment/BookingSuccess'
 function App() {
   const [isLoading, setIsloading] = useState(true)
   useEffect(() => {
@@ -34,6 +34,7 @@ function App() {
               <Route exact path='/passenger-billing-info' element={<PassangerBusInfoBillingPage />} />
               <Route exact path='/confirm-ticket' element={<PaymentPage />} />
               <Route exact path="/user-profile" element={<Profile />} />
+              <Route path="/booking-success/:bookingId" element={<BookingSuccess />} />
             </Routes>
           </Router>}
         <ToastContainer

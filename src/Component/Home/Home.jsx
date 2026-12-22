@@ -1,289 +1,228 @@
-import React, { useState } from 'react'
-import trainIn from '../../images/train1.png'
-import busIn from '../../images/bus1.png'
-import cities from '../../assets/Cities.json';
-import Button from '../../Modal/Button';
-import BookingAPIState from '../../Context/BookingAPIState';
-import plane from '../../images/plane.png'
-import { useContext } from 'react';
-import { toast } from 'react-toastify';
-import { useEffect } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-function Home() {
-    const context = useContext(BookingAPIState)
-    const { OpenTab, token, DistanceTimeDate, setDistanceTimeDate } = context
-    const [StoreButtonAction, setStoreButtonAction] = useState('')
-    const city = Object.values(cities).flat();
-    const date = new Date();
+import { toast } from 'react-toastify';
+import cityData from '../../assets/Cities.json';
+import BookingAPIState from '../../Context/BookingAPIState';
+import { apiUrl } from '../../config';
+import trainIn from '../../images/train1.png';
+import busIn from '../../images/bus1.png';
+import plane from '../../images/plane.png';
 
-    const router=useNavigate()
-    const [DepartureCity, setDepartureCity] = useState({ lat: null, lon: null });
-    const [ArrivalCity, setArrivalCity] = useState({ lat: null, lon: null });
+const CITY_LIST = Object.values(cityData).flat();
+const POPULAR = [['Delhi', 'Jaipur'], ['Mumbai', 'Pune'], ['Kanpur', 'Lucknow'], ['Bengaluru', 'Chennai']];
 
-    const [storeDate, setStoreDate] = useState(date.toISOString().split("T")[0]);
+// local date (toISOString would give yesterday's date early in the morning in India)
+const isoDate = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
 
-    const [from, setFrom] = useState({ fromCity: "", toCity: "" });
-    const [filteredCities, setFilteredCities] = useState([]);
-    const [showDropdown, setShowDropdown] = useState(false);
-
-    const [to, setTo] = useState("");
-
-    const [filteredFromCities, setFilteredFromCities] = useState([]);
-    const [filteredToCities, setFilteredToCities] = useState([]);
-
-    const [showFromDropdown, setShowFromDropdown] = useState(false);
-    const [showToDropdown, setShowToDropdown] = useState(false);
-
-    async function getCoordinates(city) {
-        const response = await fetch(
-            `https://nominatim.openstreetmap.org/search?city=${encodeURIComponent(
-                city
-            )}&country=India&format=json&limit=1`
-        );
-
-        const data = await response.json();
-
-        if (data.length > 0) {
-            return {
-                lat: data[0].lat,
-                lon: data[0].lon,
-            };
-        }
-
-        return null;
-    }
-
-    const handleFromSearch = async (value) => {
-        setFrom(prev => ({ ...prev, fromCity: value }));
-
-        if (!value.trim()) {
-            setFilteredFromCities([]);
-            setShowFromDropdown(false);
-            return;
-        }
-
-        const filtered = city
-            .filter(cityName =>
-                cityName.toLowerCase().includes(value.toLowerCase())
-            )
-            .slice(0, 10);
-
-        setFilteredFromCities(filtered);
-        setShowFromDropdown(filtered.length > 0);
-        // const coords = await getCoordinates(filtered);
-
-        // if (coords) {
-        //     setDepartureCity({ lat: coords.lat, lon: coords.lon });
-        // }
-        // setFilteredFromCities(filtered);
-        // setShowFromDropdown(true);
-    };
-
-    const handleToSearch = async (value) => {
-        // setFrom({ ...from, toCity: value });
-
-        // if (value.trim() === "") {
-        //     setFilteredToCities([]);
-        //     return;
-        // }
-
-        // const filtered = city
-        //     .filter((c) =>
-        //         c.toLowerCase().includes(value.toLowerCase())
-        //     )
-        //     .slice(0, 10);
-        // const coords = await getCoordinates(filtered);
-
-        // if (coords) {
-        //     setArrivalCity({ lat: coords.lat, lon: coords.lon });
-        // }
-        // setFilteredToCities(filtered);
-        // setShowToDropdown(true);
-        setFrom(prev => ({ ...prev, toCity: value }));
-
-        if (!value.trim()) {
-            setFilteredToCities([]);
-            setShowToDropdown(false);
-            return;
-        }
-
-        const filtered = city
-            .filter(cityName =>
-                cityName.toLowerCase().includes(value.toLowerCase())
-            )
-            .slice(0, 10);
-
-        setFilteredToCities(filtered);
-        setShowToDropdown(filtered.length > 0);
-    };
-
-    const handleDateChange = (e) => {
-        setStoreDate(e.target.value);
-    }
-
-    const handleformSubmit = async (e) => {
-        e.preventDefault();
-
-        if (!DepartureCity?.lat) {
-            toast.error("Choose the city you are traveling from.")
-            return
-        }
-        if (!ArrivalCity?.lat) {
-            toast.error("Select the city where you want to go.")
-            return
-        }
-        console.log(token)
-        if (!token) {
-            toast.error("Please login first")
-            return
-        }
-        console.log("From:", from, storeDate, 'Departure City:', DepartureCity, 'Arrival City:', ArrivalCity);
-        const result = await fetch(`http://router.project-osrm.org/table/v1/driving/${DepartureCity.lon},${DepartureCity.lat};${ArrivalCity.lon},${ArrivalCity.lat}?destinations=1&annotations=distance,duration`, {
-            method: 'GET',
-        })
-        const data = await result.json()
-        console.log(data?.distances[0][0])
-        setDistanceTimeDate({
-            distance: data?.distances[0][0], time: data?.durations[0][0], date: storeDate,from:from.fromCity,to:from.toCity
-        })
-        router('/view-route-bus')
-        console.log("Distance and Duration:", data);
-    }
-    return (
-
-        <>
-            <div
-                className="min-h-screen bg-cover bg-center lg:pt-20 pt-2"
-                style={{
-                    backgroundImage: "url('/mountain1.jpg')",
-                }}
-            >
-                <div className='text-center lg:mt-20 mt-10 mb-8'>
-                    <h1 className='lg:text-5xl text-3xl mb-2 font-semibold '>{OpenTab?.charAt(0).toUpperCase() + OpenTab?.slice(1)} booking at your fingertips.</h1>
-                    <h1 className='lg:text-xl text-md '>Search, compare, and book your next journey in minutes.</h1>
-                </div>
-                <div className='mt-10 w-full max-w-3xl rounded-3xl bg-white/90 backdrop-blur-md shadow-2xl p-6 mx-auto '>
-                    {/* <div className='bg-white p-5  rounded-lg shadow-md w-fit mx-auto '> */}
-                    <form className="flex flex-col gap-4 lg:flex-nowrap flex-wrap " >
-                        <div className="flex flex-row gap-5 w-full lg:flex-nowrap flex-wrap">
-                            {/* From where  */}
-                            <div className="relative w-full ">
-                                <img
-                                    src={OpenTab.toLowerCase() === 'bus' ? busIn : OpenTab.toLowerCase() === 'train' ? trainIn : plane}
-                                    alt="Departure"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6"
-                                />
-
-                                <input
-                                    type="text"
-                                    placeholder="From"
-                                    value={from.fromCity}
-                                    onChange={(e) => handleFromSearch(e.target.value)}
-                                    onFocus={() => setShowFromDropdown(true)}
-                                    className="w-full border rounded-lg py-4 pl-10 pr-4"
-                                    onBlur={() => setTimeout(() => setShowFromDropdown(false), 200)}
-                                />
-
-                                {showFromDropdown && filteredFromCities.length > 0 && (
-                                    <div className="absolute top-full left-0 w-full bg-white border rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto z-50">
-                                        {filteredFromCities.map((city, index) => (
-                                            <div
-                                                key={index}
-                                                className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                                                // onClick={() => {
-                                                //     setFrom({ ...from, fromCity: city });
-                                                //     setShowFromDropdown(false);
-                                                // }}
-                                                onMouseDown={async () => {
-                                                    setFrom(prev => ({ ...prev, fromCity: city }));
-                                                    setShowFromDropdown(false);
-
-                                                    const coords = await getCoordinates(city);
-                                                    if (coords) {
-                                                        setDepartureCity(coords);
-                                                    }
-                                                }}
-                                            >
-                                                {city}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                            {/* to where  */}
-                            <div className="relative w-full">
-                                <img
-                                    src={OpenTab.toLowerCase() === 'bus' ? busIn : OpenTab.toLowerCase() === 'train' ? trainIn : plane}
-                                    alt="Arrival"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6"
-                                />
-
-                                <input
-                                    type="text"
-                                    placeholder="To"
-                                    value={from.toCity}
-                                    onChange={(e) => handleToSearch(e.target.value)}
-                                    onFocus={() => setShowToDropdown(true)}
-                                    onBlur={() => setTimeout(() => setShowToDropdown(false), 200)}
-                                    className="w-full border rounded-lg py-4 pl-10 pr-4"
-                                />
-
-                                {showToDropdown && filteredToCities.length > 0 && (
-                                    <div className="absolute top-full left-0 w-full bg-white border rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto z-50">
-                                        {filteredToCities.map((city, index) => (
-                                            <div
-                                                key={index}
-                                                className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                                                // onClick={() => {
-                                                //     setFrom({ ...from, toCity: city });
-                                                //     setShowToDropdown(false);
-                                                // }}
-                                                onMouseDown={async () => {
-                                                    setFrom(prev => ({ ...prev, toCity: city }));
-                                                    setShowToDropdown(false);
-
-                                                    const coords = await getCoordinates(city);
-
-                                                    if (coords) {
-                                                        setArrivalCity(coords);
-                                                    }
-                                                }}
-                                            >
-                                                {city}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                        </div>
-                        <div className="flex mt-2 gap-2 items-center lg:flex-nowrap flex-wrap justify-between">
-                            <div className='border border-gray-300 w-full justify-between  align-baseline rounded-md flex lg:flex-nowrap flex-wrap gap-2 items-center px-2'>
-                                <input type='date' className="p-4 border  border-gray-300 rounded-md  border-none focus:outline-none focus:ring-2 focus:ring-blue-500" onChange={handleDateChange} value={storeDate} />
-
-                                <div className='flex gap-2 flex-nowrap  mb-2 lg:mt-2'>
-                                    <Button text="Today" disabled={StoreButtonAction === "tod"} className={`cursor-pointer   lg:w-full lg:text-xs lg:h-full w-15.5 text-[10px] h-6.75  ${StoreButtonAction === 'tod' ? "bg-blue-950" : "hover:bg-blue-600"}`} onClick={(e) => {
-                                        e.preventDefault()
-                                        setStoreButtonAction('tod')
-                                        setStoreDate(date.toISOString().split("T")[0])
-                                    }} />
-
-                                    <Button text="Tomorrow" disabled={StoreButtonAction === "tom"} className={`cursor-pointer lg:w-full lg:h-full w-20.5 lg:text-xs  text-[10px] h-6.75  ${StoreButtonAction === 'tom' ? "bg-blue-950" : "hover:bg-blue-600"} `} onClick={(e) => {
-                                        e.preventDefault()
-                                        setStoreButtonAction('tom')
-                                        date.setDate(date.getDate() + 1);
-                                        setStoreDate(date.toISOString().split("T")[0])
-                                    }
-                                    } />
-                                </div>
-                            </div>
-                            <Button text="Search" onClick={handleformSubmit} className='cursor-pointer bg-blue-800 hover:bg-blue-900 items-center w-full justify-center lg:w-fit ' action="search" />
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </>
-    )
+async function getCoordinates(city) {
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?city=${encodeURIComponent(city)}&country=India&format=json&limit=1`);
+  const data = await res.json();
+  if (!data.length) throw new Error(`We couldn't find "${city}". Check the spelling.`);
+  return { lat: data[0].lat, lon: data[0].lon };
 }
 
-export default Home
+// Defined outside Home so typing never loses focus
+function CityInput({ label, value, onChange, icon, pad = '' }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const id = `city-${label}`;
+  const options = useMemo(
+    () => (value.trim() ? CITY_LIST.filter((c) => c.toLowerCase().includes(value.trim().toLowerCase())).slice(0, 8) : []),
+    [value]
+  );
+
+  const pick = (city) => { onChange(city); setOpen(false); setActive(-1); };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, options.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter' && open && active >= 0) { e.preventDefault(); pick(options[active]); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+
+  return (
+    <div className={`relative min-w-0 flex-1 rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 transition focus-within:border-[#14213D] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#FFB703]/40 ${pad}`}>
+      <label htmlFor={id} className="text-[11px] font-bold uppercase tracking-widest text-slate-500">{label}</label>
+      <div className="mt-1 flex items-center gap-3">
+        <img src={icon} alt="" className="h-7 w-7 shrink-0" />
+        <input
+          id={id}
+          value={value}
+          placeholder="City"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={open && options.length > 0}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onKeyDown}
+          className="w-full min-w-0 bg-transparent text-xl font-bold text-[#14213D] placeholder-slate-300 outline-none"
+        />
+      </div>
+      {open && options.length > 0 && (
+        <ul id={`${id}-list`} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+          {options.map((c, i) => (
+            <li
+              key={c}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); pick(c); }}
+              className={`cursor-pointer px-4 py-2.5 text-[#14213D] ${i === active ? 'bg-[#FFB703]/30' : 'hover:bg-slate-100'}`}
+            >
+              {c}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Home() {
+  const router = useNavigate();
+  const { OpenTab, token, setDistanceTimeDate } = useContext(BookingAPIState);
+  const tab = (OpenTab || 'bus').toLowerCase();
+  const icon = tab === 'train' ? trainIn : tab === 'bus' ? busIn : plane;
+
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [date, setDate] = useState(isoDate());
+  const [loading, setLoading] = useState(false);
+  const [swapped, setSwapped] = useState(false);
+
+  const swap = () => { setFrom(to); setTo(from); setSwapped((s) => !s); };
+
+  const search = async (e) => {
+    e.preventDefault();
+    const fromCity = from.trim();
+    const toCity = to.trim();
+    if (!fromCity) return toast.error('Choose the city you are travelling from.');
+    if (!toCity) return toast.error('Choose the city you want to go to.');
+    if (fromCity.toLowerCase() === toCity.toLowerCase()) return toast.error('From and To cities must be different.');
+    if (!date || date < isoDate()) return toast.error('Choose today or a later date.');
+    if (!token) return toast.error('Please login first');
+
+    setLoading(true);
+    try {
+      const [a, b] = await Promise.all([getCoordinates(fromCity), getCoordinates(toCity)]);
+
+      const [route, busRes] = await Promise.all([
+        fetch(`https://router.project-osrm.org/table/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?destinations=1&annotations=distance,duration`)
+          .then((r) => r.json()).catch(() => null), // distance is a nice-to-have, buses are not
+        fetch(`${apiUrl}bus-route/fetch-bus-route?${new URLSearchParams({ cityfrom: fromCity, cityto: toCity, date })}`).then((r) => r.json()),
+      ]);
+
+      if (busRes.success === false) throw new Error(busRes.message || busRes.msg || busRes.error || 'Could not load buses.');
+      // the API returns routes, each holding its buses: flatten them into one list
+
+      console.log(busRes.length, 'bus length', busRes)
+      const buses = (busRes.busroute || []).flatMap((route) =>
+        (route.buses || []).map((bus) => ({
+          ...bus,
+          routeId: route._id,
+          routeCode: route.routeCode,
+          cityfrom: route.from,
+          cityto: route.to,
+          via: route.via,
+          stops: route.stops,
+          totalDistanceKm: route.totalDistanceKm ?? route.totaldistancekm,
+          durationMinutes: route.durationMinutes,
+          // names the billing page already uses
+          busname: bus.operator,
+          bustype: bus.busType,
+          busac: bus.busAc,
+          departuretime: bus.departureTime,
+          duration: route.durationMinutes * 60, // seconds
+          pickupPoints: route.stops?.map((st) => st.name),
+          dropPoints: route.stops?.map((st) => st.name),
+        }))
+      );
+      if (!buses.length) return toast.info(`No buses found from ${fromCity} to ${toCity}.`);
+
+      setDistanceTimeDate({
+        distance: route?.distances?.[0]?.[0] ?? '',
+        time: route?.durations?.[0]?.[0] ?? '',
+        date, from: fromCity, to: toCity,
+      });
+      sessionStorage.setItem('bus-results', JSON.stringify(buses)); // survives a refresh
+      router('/view-route-bus', { state: { buses } });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const chip = (active) => `min-h-11 rounded-full px-4 text-sm font-semibold transition ${active ? 'bg-[#14213D] text-white' : 'bg-slate-100 text-[#14213D] hover:bg-slate-200'}`;
+
+  return (
+    <div
+      className="min-h-[100dvh] bg-cover bg-center px-3 pb-[max(3rem,env(safe-area-inset-bottom))] pt-24"
+      style={{ backgroundImage: "linear-gradient(rgba(20,33,61,.55), rgba(20,33,61,.25)), url('/mountain1.jpg')" }}
+    >
+      <div className="mx-auto mb-6 mt-2 max-w-3xl text-center text-white sm:mb-8 sm:mt-6 lg:mt-16">
+        <h1 className="text-3xl font-black leading-tight drop-shadow sm:text-4xl lg:text-5xl">
+          Where to next{OpenTab ? `? Book your ${tab}` : '?'}
+        </h1>
+        <p className="mt-2 text-base drop-shadow sm:text-lg">Search, compare and book in minutes.</p>
+      </div>
+
+      <form onSubmit={search} className="mx-auto max-w-3xl overflow-visible rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
+        <div className="relative grid gap-3 md:grid-cols-2">
+          <CityInput label="From" value={from} onChange={setFrom} icon={icon} pad="pr-16 md:pr-8" />
+          <button
+            type="button"
+            onClick={swap}
+            aria-label="Swap cities"
+            className="absolute right-4 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-[#FFB703] text-lg font-black text-[#14213D] shadow-lg transition hover:scale-110 md:left-1/2 md:right-auto md:-translate-x-1/2 md:-rotate-90"
+          >
+            <span className={`inline-block transition-transform duration-300 ${swapped ? 'rotate-180' : ''}`}>⇅</span>
+          </button>
+          <CityInput label="To" value={to} onChange={setTo} icon={icon} pad="pr-16 md:pl-8 md:pr-4" />
+        </div>
+
+        <div className="my-5 border-t-2 border-dashed border-slate-200" />
+
+        <div className="flex flex-col gap-4 md:flex-row md:items-center">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <button type="button" className={`${chip(date === isoDate())} flex-1 sm:flex-none`} onClick={() => setDate(isoDate())}>Today</button>
+            <button type="button" className={`${chip(date === isoDate(1))} flex-1 sm:flex-none`} onClick={() => setDate(isoDate(1))}>Tomorrow</button>
+            <input
+              type="date"
+              aria-label="Travel date"
+              min={isoDate()}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="min-h-11 w-full rounded-full border-2 border-slate-200 bg-slate-50 px-4 text-base font-semibold sm:w-auto sm:text-sm text-[#14213D] outline-none focus:border-[#14213D]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="min-h-14 w-full rounded-2xl bg-[#FFB703] px-8 text-lg font-black text-[#14213D] shadow-lg transition hover:bg-[#ffc933] focus:outline-none focus:ring-4 focus:ring-[#14213D]/30 disabled:opacity-60 md:w-56"
+          >
+            {loading ? 'Finding buses…' : 'Search buses →'}
+          </button>
+        </div>
+
+        <div className="-mx-4 mt-5 flex items-center gap-2 overflow-x-auto px-4 pb-1 text-sm sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+          <span className="shrink-0 font-semibold text-slate-500">Popular:</span>
+          {POPULAR.map(([a, b]) => (
+            <button key={a + b} type="button" onClick={() => { setFrom(a); setTo(b); }} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-slate-200 px-3 text-[#14213D] hover:bg-slate-100">
+              {a} → {b}
+            </button>
+          ))}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default Home;

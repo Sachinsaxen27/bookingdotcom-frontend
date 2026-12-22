@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import BookingAPIState from '../../Context/BookingAPIState'
 import { card, button } from './ui'
 import TicketCard from './TicketCard'
+import CancleTicket from './CancleTicket'
 
 export default function Journeys({ tickets, past, onBookAgain }) {
   const { setOpenTab, setDistanceTimeDate, rateTicket } = useContext(BookingAPIState)
@@ -15,7 +16,7 @@ export default function Journeys({ tickets, past, onBookAgain }) {
 
   return tickets.map(x => (
     <TicketCard key={x.id} ticket={x}>
-      {past && (
+      {past ? (
         <>
           <div aria-label="Rate this trip">
             {[1, 2, 3, 4, 5].map(n => (
@@ -25,6 +26,8 @@ export default function Journeys({ tickets, past, onBookAgain }) {
           </div>
           <button className={button} onClick={() => again(x)}>Book again</button>
         </>
+      ) : (
+        <CancleTicket ticket={x} />
       )}
     </TicketCard>
   ))

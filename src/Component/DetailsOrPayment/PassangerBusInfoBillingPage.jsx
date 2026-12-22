@@ -5,16 +5,17 @@ import { toast } from 'react-toastify';
 import { State } from 'country-state-city';
 import { ArrivalTime, TimeCalculation } from '../../Utills/CommanFunction';
 import { seatPrice } from '../../Utills/buildBusLayout';
+import { getSeats, createBooking, verifyPayment, reportPaymentFailure, getBooking, toJourneyDate } from '../../Utills/seatApi';
+import { allowedGendersForSelection, validatePassengerGenders } from '../../Utills/seatRules';
 import BookingAPIState from '../../Context/BookingAPIState';
 import PassengerCard, { TicketDelivery, resolvePerson } from './PassengerDetails';
 
-const BOOKING_API = 'http://localhost:5000/api/bookings';
-
-// confirm these against your business / tax rules
+// These must match the server (Config/pricing.js). The server recalculates the price and rejects a
+// different total, so if you change a rate, change it in both places.
 const GST_RATE_AC = 0.05;
 const CONVENIENCE_FEE = 5;
 
-// SAMPLE coupons: load real ones from your API and re-check them on the server
+// SAMPLE coupons: the server validates the code again (Config/pricing.js)
 const COUPONS = [
   { code: 'FIRST10', percent: 10, max: 150, min: 0, text: '10% off, up to ₹150' },
   { code: 'SAVE100', flat: 100, min: 999, text: '₹100 off on fares of ₹999 or more' },
@@ -42,16 +43,18 @@ const Field = ({ label, wide, children }) => (
   </label>
 );
 
-const StopField = ({ label, options, city, value, onChange }) => (
+// pick-up / drop point: plain text input (stop or landmark)
+const StopField = ({ label, city, value, onChange }) => (
   <Field label={label}>
-    {options?.length ? (
-      <select required className={field} value={value} onChange={onChange}>
-        <option value="" disabled>Choose a point in {city}</option>
-        {options.map((p) => <option key={p}>{p}</option>)}
-      </select>
-    ) : (
-      <input required className={field} value={value} onChange={onChange} placeholder={`Stop or landmark in ${city}`} />
-    )}
+    <input
+      type="text"
+      required
+      maxLength={200}
+      className={field}
+      value={value}
+      onChange={onChange}
+      placeholder={`Stop or landmark in ${city}`}
+    />
   </Field>
 );
 
@@ -108,40 +111,50 @@ const loadRazorpay = () =>
     document.body.appendChild(script);
   });
 
-const postJSON = async (url, body) => {
-  const token = sessionStorage.getItem('auth-token');
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.message || 'Request failed.');
-  return data;
-};
-
 export default function PassangerBusInfoBillingPage() {
   const navigate = useNavigate();
   const { DistanceTimeDate, profile } = useContext(BookingAPIState);
   const [seats = [], bus] = JSON.parse(sessionStorage.getItem('SelectedSeatDetails')) || [];
   const states = State.getStatesOfCountry('IN');
-  const [form, setForm] = useState({ phone: '', email: '', pickup: '', drop: '', address: '', city: '', state: '', pincode: '' });
-  const [send, setSend] = useState({ sms: true, whatsapp: false, email: true });
+  const [form, setForm] = useState({ phone: '', isWhatsapp: true, whatsapp: '', email: '', pickup: '', drop: '', address: '', city: '', state: '', pincode: '' });
+  const [send, setSend] = useState({ sms: true, whatsapp: true, email: true });
   const [people, setPeople] = useState({});
   const [error, setError] = useState('');
   const [shown, setShown] = useState(1);
   const [coupon, setCoupon] = useState(null);
   const [couponOpen, setCouponOpen] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
+  const [seatData, setSeatData] = useState(null);   // live seat list, used for the gender rule
 
-  // fill contact details even if the profile loads after the page does
+  const journeyDate = toJourneyDate(DistanceTimeDate?.date);
+
+  // fresh seat status (who is sitting next to whom) for the passenger gender rule
+  const refreshSeats = () => {
+    if (!bus?._id || !journeyDate) return Promise.resolve();
+    return getSeats(bus._id, journeyDate).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
+  };
+  useEffect(() => { refreshSeats(); }, [bus?._id, journeyDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ticket contact and address follow the first seat holding a saved passenger,
+  // otherwise they come from the logged-in account
+  const savedId = seats.map((s) => people[s.id]?.source).find((src) => src && src !== 'self' && src !== 'new');
+
   useEffect(() => {
+    const saved = profile?.passengers?.find((p) => p._id === savedId);
+    const digits = (value) => String(value ?? '').replace(/\D/g, '');
     setForm((f) => ({
       ...f,
-      phone: f.phone || String(profile?.mobile ?? '').replace(/\D/g, ''),
-      email: f.email || profile?.email || '',
+      phone: digits(saved ? saved.mobileno : profile?.mobile),
+      email: (saved ? saved.email : profile?.email) || '',
+      isWhatsapp: saved ? saved.isWhatsapp ?? true : true,
+      whatsapp: digits(saved?.whatsappno),
+      address: [saved?.passenger_house_number, saved?.passenger_area].filter(Boolean).join(', '),
+      city: saved?.passenger_city || '',
+      state: saved?.passenger_state || '',
+      pincode: String(saved?.passenger_postal_code ?? ''),
     }));
-  }, [profile]);
+    setError('');
+  }, [savedId, profile?._id]);
 
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
 
@@ -154,7 +167,17 @@ export default function PassangerBusInfoBillingPage() {
     );
   }
 
+  // gender rule: which genders each selected seat accepts, and any conflict with what is typed now
+  const seatIds = seats.map((s) => s.id);
+  const allowed = seatData ? allowedGendersForSelection(seatData, seatIds) : {};
+  const currentGenders = seats.map((s) => ({
+    seatNumber: s.id,
+    gender: String(resolvePerson(people[s.id], profile).gender || '').toUpperCase(),
+  }));
+  const genderErrors = seatData ? validatePassengerGenders(seatData, currentGenders) : {};
+
   const baseFare = seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0);
+  console.log(baseFare)
   const discount = discountFor(coupon, baseFare);
   const gstRate = bus.busac ? GST_RATE_AC : 0;
   const gst = Math.round((baseFare - discount) * gstRate * 100) / 100;
@@ -168,48 +191,93 @@ export default function PassangerBusInfoBillingPage() {
   }, {}));
   const date = new Date(DistanceTimeDate?.date);
   const travelDate = isNaN(date) ? '' : date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const cityFrom = bus.cityfrom || DistanceTimeDate?.from || '';
+  const cityTo = bus.cityto || DistanceTimeDate?.to || '';
+  // bus.duration is in seconds
+  const arrivalTime = ArrivalTime(bus.departuretime, bus.duration);
+  const [depHour, depMin] = String(bus.departuretime || '').split(':').map(Number);
+  const arrivalMs = Date.parse(`${journeyDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
+  const arrivalDate = Number.isFinite(arrivalMs) ? new Date(arrivalMs).toISOString().slice(0, 10) : '';
+  // turns a backend error into a message the traveller can act on
+  const explain = (err) => {
+    if (err.status === 401) return 'Your session has expired. Please log in again.';
+    if (err.code === 'GENDER_RESTRICTION') {
+      const d = err.details && err.details[0];
+      refreshSeats();
+      return d
+        ? `Seat ${d.seatNumber} is next to a ${d.adjacentSeatGender.toLowerCase()} passenger, so it can only be booked for a ${d.adjacentSeatGender.toLowerCase()} passenger. Change the passenger or choose other seats.`
+        : err.message;
+    }
+    if (['SEAT_UNAVAILABLE', 'SEAT_CONTENTION'].includes(err.code)) {
+      refreshSeats();
+      return `${err.message} Please go back and choose different seats.`;
+    }
+    if (err.code === 'AMOUNT_MISMATCH') return `The price has changed (expected ${money(Number(err.details?.expectedAmount || 0))}). Please refresh the page and try again.`;
+    if (err.code === 'VALIDATION_ERROR' && Array.isArray(err.details)) return err.details[0];
+    return err.message;
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     if (!profile?._id) return setError('Please log in to book.');
+    if (!journeyDate) return setError('Travel date is missing. Please search again.');
     if (!send.sms && !send.whatsapp && !send.email) return setError('Choose where to send your ticket.');
     if ((send.sms || send.whatsapp) && form.phone.length < 11) return setError('Enter a valid mobile number.');
+    if (send.whatsapp && !form.isWhatsapp && form.whatsapp.length < 11) return setError('Enter a valid WhatsApp number.');
     if (shown < seats.length) { setShown(seats.length); return setError('Add details for every passenger.'); }
 
     const passengers = seats.map((s) => ({ ...resolvePerson(people[s.id], profile), seatNumber: s.id }));
     if (passengers.some((p) => !p.name || !p.age || !p.gender)) return setError('Please complete all passenger details.');
 
+    // same rule as the server, checked first so the traveller gets an instant message
+    if (seatData) {
+      const problems = validatePassengerGenders(seatData, passengers.map((p) => ({ seatNumber: p.seatNumber, gender: p.gender.toUpperCase() })));
+      const first = Object.values(problems)[0];
+      if (first) return setError(first);
+    }
+
+    const mobileno = form.phone ? `+${form.phone}` : '';
+    const whatsappno = !send.whatsapp ? '' : form.isWhatsapp ? mobileno : `+${form.whatsapp}`;
+
     setPaymentLoading(true);
     try {
       if (!(await loadRazorpay())) throw new Error('Razorpay failed to load.');
-
-      const order = await postJSON(`${BOOKING_API}/order`, {
-        userId: profile._id,
-        transportType: 'BUS',
-        transportId: bus._id,
-        transportModel: 'Bus',
-        journey: {
-          source: DistanceTimeDate?.from || bus.cityfrom,
-          destination: DistanceTimeDate?.to || bus.cityto,
-          departureDate: DistanceTimeDate?.date,
-          arrivalDate: DistanceTimeDate?.arrivalDate,
-          pickupPoint: form.pickup,
-          dropPoint: form.drop,
-        },
+      console.log('tt',total)
+      // locks the seats (10 minutes), checks the gender rule and price on the server, creates the Razorpay order
+      const { booking, order } = await createBooking({
+        busId: bus._id,
+        journeyDate,
+        arrivalTime,
+        arrivalDate,
+        source: DistanceTimeDate?.from || bus.cityfrom,
+        destination: DistanceTimeDate?.to || bus.cityto,
+        pickupPoint: form.pickup.trim(),
+        dropPoint: form.drop.trim(),
+        selectedSeats: seatIds,
         passengers: passengers.map((p) => ({
+          seatNumber: p.seatNumber,
           name: p.name.trim(),
           age: Number(p.age),
           gender: p.gender.toUpperCase(),
-          seatNumber: p.seatNumber,
-          save: p.save,
+          save: Boolean(p.save),
         })),
-        ticketDelivery: { ...send, phone: form.phone ? `+${form.phone}` : '', email: form.email },
+        ticketDelivery: {
+          sendSms: send.sms,
+          sendWhatsapp: send.whatsapp,
+          sendEmail: send.email,
+          mobileno,
+          email: form.email,
+          isWhatsapp: send.whatsapp ? form.isWhatsapp : undefined,
+          whatsappno: whatsappno || undefined,
+        },
         billingAddress: { address: form.address, city: form.city, state: form.state, pincode: form.pincode },
         couponCode: coupon?.code,
-        pricing: { baseFare, tax: gst, convenienceFee: CONVENIENCE_FEE, discount, totalAmount: total, currency: 'INR' },
+        totalAmount:total,
       });
 
+      let paid = false;
+      console.log(order)
       const razorpay = new window.Razorpay({
         key: order.razorpayKey,
         amount: order.amount, // paise
@@ -219,25 +287,39 @@ export default function PassangerBusInfoBillingPage() {
         description: 'Bus Ticket Booking',
         prefill: { name: passengers[0].name, email: form.email, contact: `+${form.phone}` },
         theme: { color: '#292447' },
-        modal: { ondismiss: () => setPaymentLoading(false), confirm_close: true },
+        modal: {
+          confirm_close: true,
+          // popup closed without paying: release the seats (the server checks with Razorpay first)
+          ondismiss: () => {
+            setPaymentLoading(false);
+            if (!paid) reportPaymentFailure(booking.bookingId, 'USER_CANCELLED').catch(() => { });
+          },
+        },
         handler: async (payment) => {
+          paid = true;
           try {
-            await postJSON(`${BOOKING_API}/verify`, payment);
-            sessionStorage.removeItem('SelectedSeatDetails');
-            toast.success('Booking confirmed!');
-            navigate('/');
+            await verifyPayment(payment);
           } catch (err) {
-            setError(`Payment received but not yet confirmed. Don't pay again; contact support with ID ${payment.razorpay_payment_id}. (${err.message})`);
+            // the money may have been taken even though this call failed (network). Check the booking first.
+            const confirmed = await getBooking(booking.bookingId).then((b) => b.booking.bookingStatus === 'CONFIRMED').catch(() => false);
+            if (!confirmed) {
+              setError(`Payment received but not yet confirmed. Don't pay again; contact support with ID ${payment.razorpay_payment_id}. (${err.message})`);
+              return; // the button stays disabled after a payment, so nobody pays twice
+            }
           }
-          // the button stays disabled after a payment, so nobody pays twice
+          sessionStorage.removeItem('SelectedSeatDetails');
+          // toast.success('Booking confirmed!');
+          navigate(`/booking-success/${booking.bookingId}`, { replace: true, state: { busName: bus.busname } });
         },
       });
+      // a failed attempt keeps the seats: Razorpay lets the traveller retry inside the popup
       razorpay.on('payment.failed', (r) => {
         setError(r.error?.description || 'Payment failed. Please try again.');
       });
       razorpay.open();
     } catch (err) {
-      setError(err.message);
+      console.log(err.message)
+      setError(explain(err));
       setPaymentLoading(false);
     }
   };
@@ -253,19 +335,22 @@ export default function PassangerBusInfoBillingPage() {
           <aside className="overflow-hidden rounded-2xl bg-[#292447] text-white shadow-xl lg:col-start-3 lg:row-start-1">
             <div className="p-5">
               <h2 className="text-lg font-semibold">{bus.busname}</h2>
+              <p className="mt-1 mb-1 wrap-break-words text-base font-semibold text-[#FFB703]">
+                {cityFrom} → {cityTo}
+              </p>
               <p className="text-xs text-sky-200">{bus.busac ? 'AC' : 'Non-AC'} {bus.bustype}</p>
               {travelDate && <p className="mt-2 text-sm">{travelDate}</p>}
               <div className="mt-4 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-2xl font-semibold">{bus.departuretime}</p>
-                  <p className="break-words text-sm">{bus.cityfrom}</p>
+                  <p className="wrap-break-words text-sm">{bus.cityfrom}</p>
                 </div>
                 <div className="flex-1 border-t-2 border-dashed border-sky-300/60 text-center text-[11px] text-sky-200">
                   {TimeCalculation(String((bus.duration / 3600).toFixed(2)))}
                 </div>
                 <div className="min-w-0 text-right">
                   <p className="text-2xl font-semibold">{ArrivalTime(bus.departuretime, bus.duration)}</p>
-                  <p className="break-words text-sm">{bus.cityto}</p>
+                  <p className="wrap-break-words text-sm">{bus.cityto}</p>
                 </div>
               </div>
             </div>
@@ -281,6 +366,7 @@ export default function PassangerBusInfoBillingPage() {
               {seats.slice(0, shown).map((s, i) => (
                 <PassengerCard key={s.id} index={i} seatId={s.id} profile={profile} value={people[s.id]}
                   taken={seats.filter((x) => x.id !== s.id).map((x) => people[x.id]?.source)}
+                  allowedGenders={allowed[s.id]} genderError={genderErrors[s.id]}
                   onChange={(v) => { setPeople((p) => ({ ...p, [s.id]: v })); setError(''); }} />
               ))}
               {shown < seats.length && (
@@ -294,8 +380,8 @@ export default function PassangerBusInfoBillingPage() {
             <TicketDelivery send={send} setSend={setSend} form={form} setForm={setForm} />
 
             <Section title="Pick-up and drop">
-              <StopField label="Pick-up point" city={bus.cityfrom} options={bus.pickupPoints} {...bind('pickup')} />
-              <StopField label="Drop point" city={bus.cityto} options={bus.dropPoints} {...bind('drop')} />
+              <StopField label="Pick-up point" city={cityFrom} {...bind('pickup')} />
+              <StopField label="Drop point" city={cityTo} {...bind('drop')} />
             </Section>
 
             <Section title="Your address">
