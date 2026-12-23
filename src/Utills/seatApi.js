@@ -28,7 +28,9 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
   return data;
 }
 
-export const getSeats = (busId, journeyDate) => request(`/seats?busId=${busId}&journeyDate=${journeyDate}`);
+// export const getSeats = (busId, journeyDate) => request(`/seats?busId=${busId}&journeyDate=${journeyDate}`);
+export const getSeats = (busId, journeyDate, source, destination) =>
+  request(`/seats?${new URLSearchParams({ busId, journeyDate, source, destination })}`);
 export const createBooking = (payload) => request('/bookings', { method: 'POST', body: payload, auth: true });
 export const verifyPayment = (razorpayResponse) => request('/payments/verify', { method: 'POST', body: razorpayResponse, auth: true });
 export const reportPaymentFailure = (bookingId, reason) =>

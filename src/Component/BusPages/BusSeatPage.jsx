@@ -19,19 +19,22 @@ function BusSeatPage({ isOpen, onClose, bus }) {
     const [notice, setNotice] = useState('');
     const router = useNavigate();
 
-    const journeyDate = toJourneyDate(DistanceTimeDate?.date);
+    // const journeyDate = toJourneyDate(DistanceTimeDate?.date);
+    const journeyDate = bus?.journeyDate || toJourneyDate(DistanceTimeDate?.date);
 
     const loadSeats = useCallback(async () => {
         if (!bus?._id) return;
         if (!journeyDate) { setLoadError('Travel date is missing. Please search again.'); return; }
         try {
-            const data = await getSeats(bus._id, journeyDate);
+            const data = await getSeats(bus._id, journeyDate, bus.cityfrom, bus.cityto);
+            // const data = await getSeats(bus._id, journeyDate);
             setSeatInfo(seatInfoMap(data.seats));
             setLoadError('');
         } catch (err) {
             setLoadError(err.message || 'Could not load seat availability.');
         }
-    }, [bus?._id, journeyDate]);
+    }, [bus?._id, journeyDate, bus?.cityfrom, bus?.cityto]);
+    // }, [bus?._id, journeyDate]);
 
     useEffect(() => {
         if (isOpen) {
@@ -86,8 +89,8 @@ function BusSeatPage({ isOpen, onClose, bus }) {
                 : [...prev, { id: seatId, index: seatIndex, seatType: type }]
         );
     };
-
-    const totalPrice = selectedSeats.reduce((sum, seat) => sum + seatPrice(bus, seat.seatType), 0);
+    const totalPrice = Math.round(selectedSeats.reduce((sum, seat) => sum + seatPrice(bus, seat.seatType), 0) * 100) / 100;
+    // const totalPrice = selectedSeats.reduce((sum, seat) => sum + seatPrice(bus, seat.seatType), 0);
 
     // gender limits for the current selection (a pair selected together has no limit)
     const allowed = seatInfo ? allowedGendersForSelection(seatInfo, selectedSeats.map((s) => s.id)) : {};
@@ -148,7 +151,7 @@ function BusSeatPage({ isOpen, onClose, bus }) {
                         {selectedSeats.length > 0 && (
                             <div className='flex flex-wrap gap-2'>
                                 {selectedSeats.map((s) => {
-                                    console.log(s,bus)
+                                    console.log(s, bus)
                                     return (
                                         <button
                                             key={s.id}

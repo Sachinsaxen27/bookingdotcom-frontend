@@ -126,12 +126,15 @@ export default function PassangerBusInfoBillingPage() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [seatData, setSeatData] = useState(null);   // live seat list, used for the gender rule
 
-  const journeyDate = toJourneyDate(DistanceTimeDate?.date);
+  // const journeyDate = toJourneyDate(DistanceTimeDate?.date);
+  const boardingDate = toJourneyDate(DistanceTimeDate?.date);
+  const journeyDate = bus?.journeyDate || boardingDate;
 
   // fresh seat status (who is sitting next to whom) for the passenger gender rule
   const refreshSeats = () => {
     if (!bus?._id || !journeyDate) return Promise.resolve();
-    return getSeats(bus._id, journeyDate).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
+    return getSeats(bus._id, journeyDate, bus.cityfrom, bus.cityto).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
+    // return getSeats(bus._id, journeyDate).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
   };
   useEffect(() => { refreshSeats(); }, [bus?._id, journeyDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -176,7 +179,8 @@ export default function PassangerBusInfoBillingPage() {
   }));
   const genderErrors = seatData ? validatePassengerGenders(seatData, currentGenders) : {};
 
-  const baseFare = seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0);
+  // const baseFare = seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0);
+  const baseFare = Math.round(seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0) * 100) / 100;
   console.log(baseFare)
   const discount = discountFor(coupon, baseFare);
   const gstRate = bus.busac ? GST_RATE_AC : 0;
@@ -196,7 +200,8 @@ export default function PassangerBusInfoBillingPage() {
   // bus.duration is in seconds
   const arrivalTime = ArrivalTime(bus.departuretime, bus.duration);
   const [depHour, depMin] = String(bus.departuretime || '').split(':').map(Number);
-  const arrivalMs = Date.parse(`${journeyDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
+  // const arrivalMs = Date.parse(`${journeyDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
+  const arrivalMs = Date.parse(`${boardingDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
   const arrivalDate = Number.isFinite(arrivalMs) ? new Date(arrivalMs).toISOString().slice(0, 10) : '';
   // turns a backend error into a message the traveller can act on
   const explain = (err) => {
@@ -243,7 +248,7 @@ export default function PassangerBusInfoBillingPage() {
     setPaymentLoading(true);
     try {
       if (!(await loadRazorpay())) throw new Error('Razorpay failed to load.');
-      console.log('tt',total)
+      console.log('tt', total)
       // locks the seats (10 minutes), checks the gender rule and price on the server, creates the Razorpay order
       const { booking, order } = await createBooking({
         busId: bus._id,
@@ -273,7 +278,7 @@ export default function PassangerBusInfoBillingPage() {
         },
         billingAddress: { address: form.address, city: form.city, state: form.state, pincode: form.pincode },
         couponCode: coupon?.code,
-        totalAmount:total,
+        totalAmount: total,
       });
 
       let paid = false;

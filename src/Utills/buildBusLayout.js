@@ -1,11 +1,19 @@
 const COLORS = { seat: 0xc9784a, single: 0x2dd4bf, double: 0xf472b6 };
 
-export const seatPrice = (bus, seatType) =>
-  seatType === 'sleeper'
-    ? Math.ceil(Number(bus?.bussleeperprice ?? bus?.bussittingprice)*bus?.totalDistanceKm)
-    : Math.ceil((Number(bus?.bussittingprice))*bus?.totalDistanceKm)
-    // ? Number((bus?.bussleeperprice * bus?.totalDistanceKm) ?? (bus?.bussittingprice * bus?.totalDistanceKm) ?? 0)
-    // : Number((bus?.bussittingprice * bus?.totalDistanceKm) ?? 0);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+export const seatPrice = (bus, seatType) => {
+  const rate = seatType === 'sleeper'
+    ? Number(bus?.bussleeperprice ?? bus?.bussittingprice)
+    : Number(bus?.bussittingprice);
+  return round2(rate * Number(bus?.totalDistanceKm));
+};
+// export const seatPrice = (bus, seatType) =>
+//   seatType === 'sleeper'
+//     ? (Number(bus?.bussleeperprice ?? bus?.bussittingprice)*bus?.totalDistanceKm)
+//     : ((Number(bus?.bussittingprice))*bus?.totalDistanceKm)
+// ? Number((bus?.bussleeperprice * bus?.totalDistanceKm) ?? (bus?.bussittingprice * bus?.totalDistanceKm) ?? 0)
+// : Number((bus?.bussittingprice * bus?.totalDistanceKm) ?? 0);
 
 export function buildBusLayout(bus) {
   const seaterSeats = Number(bus?.seaterSeats) || 0;
