@@ -36,6 +36,6 @@ export const verifyPayment = (razorpayResponse) => request('/payments/verify', {
 export const reportPaymentFailure = (bookingId, reason) =>
   request('/payments/failure', { method: 'POST', body: { bookingId, reason }, auth: true });
 export const getBooking = (bookingId) => request(`/bookings/${bookingId}`, { auth: true });
-export const getMyBookings = (page = 1) => request(`/bookings-list?page=${page}`, { auth: true });
+export const getMyBookings = (page = 1) => request(`seat-booking/bookings-list?page=${page}`, { auth: true });
 export const cancelBooking = (bookingId, reason) =>
   request(`/bookings/${bookingId}/cancel`, { method: 'POST', body: { reason }, auth: true });
