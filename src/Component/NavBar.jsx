@@ -23,6 +23,7 @@ function NavBar() {
     const navRef = useRef(null)
     const { pathname } = useLocation()
     const navigate = useNavigate()
+    const isAuthPage = ['/login', '/signup'].includes(pathname.toLowerCase().replace(/\/+$/, ''))
     const close = () => setOpen(null)
     const toggle = (name) => setOpen(open === name ? null : name)
 
@@ -98,8 +99,8 @@ function NavBar() {
                     {tabs(false)}
                 </div>
 
-                {/* Laptop account menu */}
-                <div className="relative hidden lg:block">
+                {/* Laptop account menu (hidden on login/signup, space is kept) */}
+                <div className={`relative hidden lg:block ${isAuthPage ? 'invisible' : ''}`}>
                     <button
                         onClick={() => toggle('account')}
                         aria-expanded={open === 'account'}
@@ -134,7 +135,7 @@ function NavBar() {
             {open === 'menu' && (
                 <div className="absolute inset-x-0 top-full max-h-[75vh] overflow-y-auto bg-[#1d1a3a] p-3 shadow-2xl lg:hidden">
                     <div className="grid grid-cols-3 gap-2">{tabs(true)}</div>
-                    <div className="mt-3 rounded-2xl bg-white p-2">{accountLinks}</div>
+                    {!isAuthPage && <div className="mt-3 rounded-2xl bg-white p-2">{accountLinks}</div>}
                 </div>
             )}
         </nav>
