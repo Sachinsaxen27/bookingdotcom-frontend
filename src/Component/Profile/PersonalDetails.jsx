@@ -1,4 +1,4 @@
-// import { useContext, useState } from 'react'
+import { useContext, useState } from 'react'
 import BookingAPIState from '../../Context/BookingAPIState'
 import { card, input, button } from './ui'
 
