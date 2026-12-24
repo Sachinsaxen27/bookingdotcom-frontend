@@ -62,7 +62,7 @@ function BookingState({ children }) {
     const refresh = useCallback(async (key) => {
         const paths = {
             profile: '/user/fetch-user-info',
-            passengers: '/passengers',
+            passengers: '/user/passengers',
         };
         const data = await request(paths[key]);
 
