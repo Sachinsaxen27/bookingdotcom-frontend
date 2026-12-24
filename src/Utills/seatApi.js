@@ -1,5 +1,5 @@
 // src/Utills/seatApi.js  -  all calls to the seat-booking backend
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1/seat-booking';
+const BASE = import.meta.env.VITE_BASE_URL || 'http://localhost:5000/api/v1/seat-booking';
 
 // your app keeps the login token in sessionStorage (see the billing page)
 const getToken = () => sessionStorage.getItem('auth-token');
