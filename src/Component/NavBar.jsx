@@ -89,10 +89,8 @@ function NavBar() {
         <nav ref={navRef} className="sticky top-0 z-50 w-full bg-gradient-to-r from-[#1d1a3a] via-[#322a5c] to-[#1d2f5e] text-white">
             <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pb-4 pt-3">
                 <Link to="/" onClick={close} className="flex items-center gap-2 text-lg font-bold sm:text-xl">
-                    <svg viewBox="0 0 32 24" className="h-6 w-8" aria-hidden="true">
-                        <path d="M0 24 11 4l5 9 4-6 12 17Z" fill="#bae6fd" />
-                        <path d="m11 4 3.4 6.1-2.4-1.2-2 2-2.2-.6Z" fill="#fff" />
-                    </svg>
+                    <img src='/newlogo.png' alt='BookingDotCom' className='w-10 h-10' />
+
                     MyBooking.com
                 </Link>
 
