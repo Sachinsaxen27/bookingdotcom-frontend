@@ -1,7 +1,7 @@
 
-const DEMO = true
+const DEMO = false
 const LIVE = ['/user/fetch-user-info'] // these always call your backend
-const BASE = import.meta.env.VITE_BASE_URL || 'http://localhost:5000/api'
+const BASE = import.meta.env.VITE_BASE_URL 
 
 const t = (id, mode, from, to, date, dep, arr, duration, operator, type, amount, status, reason) =>
   ({ id, mode, from, to, date, dep, arr, duration, operator, type, amount, status, reason })
@@ -21,12 +21,6 @@ const demo = {
 }
 
 export async function api(path, token, method = 'GET', body) {
-
-  console.log('API FUNCTION CALLED:', {
-    path,
-    method,
-    hasToken: Boolean(token)
-  });
 
   if (DEMO && !LIVE.includes(path)) {
     console.log('DEMO API EXECUTED:', path);

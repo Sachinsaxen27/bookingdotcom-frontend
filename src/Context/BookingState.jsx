@@ -102,6 +102,7 @@ function BookingState({ children }) {
     }
     const updateProfile = (details) => change('profile', '/user/update-profile', 'PUT', details)
     const addPassenger = (passenger) => change('passengers', '/user/add-passenger', 'POST', passenger)
+    const updatePassenger = (passenger) => change('passengers', `/user/update-passenger/${id}`, '"PUT', passenger)
     const removePassenger = (id) => change('passengers', `/user/remove-passenger/${id}`, 'DELETE')
     const repayTicket = (id) => change('tickets', `/user/repay-ticket/${id}`, 'POST')
     const rateTicket = (id, rating) => change('tickets', `/user/rate-ticket/${id}`, 'POST', { rating })
@@ -119,7 +120,7 @@ function BookingState({ children }) {
     return (
         <BookingAPIState.Provider value={{
             OpenTab, setOpenTab, token, settoken, DistanceTimeDate, setDistanceTimeDate, setStoreBusDetails, StoreBusDetails,
-            ...userData, apiError, updateProfile, addPassenger, removePassenger, repayTicket, rateTicket, refreshTickets,cancelTicket
+            ...userData, apiError, updateProfile, addPassenger, removePassenger, repayTicket, rateTicket, refreshTickets,cancelTicket,updatePassenger
         }}>
             {children}
         </BookingAPIState.Provider>
