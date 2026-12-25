@@ -24,7 +24,7 @@ export default function PersonalDetails() {
 
   const save = async e => {
     e.preventDefault()
-    console.log('Hit')
+    // console.log('Hit')
     if (await updateProfile(form)) {
       setDraft(null)
       setSaved(true)

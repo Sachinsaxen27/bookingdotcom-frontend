@@ -122,7 +122,7 @@ function Home() {
       if (busRes.success === false) throw new Error(busRes.message || busRes.msg || busRes.error || 'Could not load buses.');
       // the API returns routes, each holding its buses: flatten them into one list
 
-      console.log(busRes.length, 'bus length', busRes)
+      // console.log(busRes.length, 'bus length', busRes)
       const buses = (busRes.busroute || []).flatMap((route) =>
         (route.buses || []).map((bus) => ({
           ...bus,

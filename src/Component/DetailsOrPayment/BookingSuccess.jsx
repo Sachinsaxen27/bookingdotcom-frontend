@@ -14,6 +14,17 @@ export default function BookingSuccess() {
   const [error, setError] = useState('');
   const started = useRef(false);
 
+  // Back button on this page goes to the main page, not to the booking steps
+  useEffect(() => {
+    // add one spare history entry (only once) for the first Back press to use up
+    if (!window.history.state?.successGuard) {
+      window.history.pushState({ ...window.history.state, successGuard: true }, '');
+    }
+    const goHome = () => navigate('/', { replace: true });
+    window.addEventListener('popstate', goHome);
+    return () => window.removeEventListener('popstate', goHome);
+  }, [navigate]);
+
   // 3D tilt that follows the pointer
   const px = useMotionValue(0);
   const py = useMotionValue(0);
@@ -46,8 +57,9 @@ export default function BookingSuccess() {
       .catch((err) => setError(err.message));
   }, [bookingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // same path as the Back button: going back one step triggers goHome above
   const home = (
-    <button onClick={() => navigate('/', { replace: true })} className="min-h-11 w-full rounded-xl border border-white/40 font-semibold text-white hover:bg-white/10">
+    <button onClick={() => navigate(-1)} className="min-h-11 w-full rounded-xl border border-white/40 font-semibold text-white hover:bg-white/10">
       Back to home
     </button>
   );

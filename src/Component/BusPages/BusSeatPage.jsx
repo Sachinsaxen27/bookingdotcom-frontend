@@ -151,7 +151,7 @@ function BusSeatPage({ isOpen, onClose, bus }) {
                         {selectedSeats.length > 0 && (
                             <div className='flex flex-wrap gap-2'>
                                 {selectedSeats.map((s) => {
-                                    console.log(s, bus)
+                                    // console.log(s, bus)
                                     return (
                                         <button
                                             key={s.id}

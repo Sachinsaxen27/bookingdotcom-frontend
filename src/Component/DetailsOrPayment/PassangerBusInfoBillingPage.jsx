@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { State } from 'country-state-city';
@@ -114,7 +114,8 @@ const loadRazorpay = () =>
 export default function PassangerBusInfoBillingPage() {
   const navigate = useNavigate();
   const { DistanceTimeDate, profile } = useContext(BookingAPIState);
-  const [seats = [], bus] = JSON.parse(sessionStorage.getItem('SelectedSeatDetails')) || [];
+  // read once, so removing it after payment doesn't affect this page before we leave it
+  const [[seats = [], bus]] = useState(() => JSON.parse(sessionStorage.getItem('SelectedSeatDetails')) || []);
   const states = State.getStatesOfCountry('IN');
   const [form, setForm] = useState({ phone: '', isWhatsapp: true, whatsapp: '', email: '', pickup: '', drop: '', address: '', city: '', state: '', pincode: '' });
   const [send, setSend] = useState({ sms: true, whatsapp: true, email: true });
@@ -126,7 +127,6 @@ export default function PassangerBusInfoBillingPage() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [seatData, setSeatData] = useState(null);   // live seat list, used for the gender rule
 
-  // const journeyDate = toJourneyDate(DistanceTimeDate?.date);
   const boardingDate = toJourneyDate(DistanceTimeDate?.date);
   const journeyDate = bus?.journeyDate || boardingDate;
 
@@ -134,7 +134,6 @@ export default function PassangerBusInfoBillingPage() {
   const refreshSeats = () => {
     if (!bus?._id || !journeyDate) return Promise.resolve();
     return getSeats(bus._id, journeyDate, bus.cityfrom, bus.cityto).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
-    // return getSeats(bus._id, journeyDate).then((d) => setSeatData(d.seats)).catch(() => setSeatData(null));
   };
   useEffect(() => { refreshSeats(); }, [bus?._id, journeyDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -161,14 +160,8 @@ export default function PassangerBusInfoBillingPage() {
 
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
 
-  if (!bus || !seats.length) {
-    return (
-      <div className={`${card} mx-auto mt-10 max-w-md text-center`}>
-        <p className="mb-3">No seats are selected yet.</p>
-        <button onClick={() => navigate('/')} className="rounded-lg bg-[#292447] px-5 py-2.5 text-white">Search buses</button>
-      </div>
-    );
-  }
+  // nothing to pay for (already paid, or opened directly): go to the main page
+  if (!bus || !seats.length) return <Navigate to="/" replace />;
 
   // gender rule: which genders each selected seat accepts, and any conflict with what is typed now
   const seatIds = seats.map((s) => s.id);
@@ -179,9 +172,7 @@ export default function PassangerBusInfoBillingPage() {
   }));
   const genderErrors = seatData ? validatePassengerGenders(seatData, currentGenders) : {};
 
-  // const baseFare = seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0);
   const baseFare = Math.round(seats.reduce((sum, s) => sum + seatPrice(bus, s.seatType), 0) * 100) / 100;
-  console.log(baseFare)
   const discount = discountFor(coupon, baseFare);
   const gstRate = bus.busac ? GST_RATE_AC : 0;
   const gst = Math.round((baseFare - discount) * gstRate * 100) / 100;
@@ -200,7 +191,6 @@ export default function PassangerBusInfoBillingPage() {
   // bus.duration is in seconds
   const arrivalTime = ArrivalTime(bus.departuretime, bus.duration);
   const [depHour, depMin] = String(bus.departuretime || '').split(':').map(Number);
-  // const arrivalMs = Date.parse(`${journeyDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
   const arrivalMs = Date.parse(`${boardingDate}T00:00:00Z`) + (depHour * 3600 + depMin * 60 + Number(bus.duration)) * 1000;
   const arrivalDate = Number.isFinite(arrivalMs) ? new Date(arrivalMs).toISOString().slice(0, 10) : '';
   // turns a backend error into a message the traveller can act on
@@ -248,7 +238,6 @@ export default function PassangerBusInfoBillingPage() {
     setPaymentLoading(true);
     try {
       if (!(await loadRazorpay())) throw new Error('Razorpay failed to load.');
-      console.log('tt', total)
       // locks the seats (10 minutes), checks the gender rule and price on the server, creates the Razorpay order
       const { booking, order } = await createBooking({
         busId: bus._id,
@@ -282,7 +271,6 @@ export default function PassangerBusInfoBillingPage() {
       });
 
       let paid = false;
-      console.log(order)
       const razorpay = new window.Razorpay({
         key: order.razorpayKey,
         amount: order.amount, // paise
@@ -313,7 +301,8 @@ export default function PassangerBusInfoBillingPage() {
             }
           }
           sessionStorage.removeItem('SelectedSeatDetails');
-          // toast.success('Booking confirmed!');
+          sessionStorage.setItem('payment-done', 'true');
+          // replace: the success page takes this page's place in history
           navigate(`/booking-success/${booking.bookingId}`, { replace: true, state: { busName: bus.busname } });
         },
       });
@@ -323,7 +312,7 @@ export default function PassangerBusInfoBillingPage() {
       });
       razorpay.open();
     } catch (err) {
-      console.log(err.message)
+      console.error(err.message);
       setError(explain(err));
       setPaymentLoading(false);
     }
@@ -354,7 +343,7 @@ export default function PassangerBusInfoBillingPage() {
                   {TimeCalculation(String((bus.duration / 3600).toFixed(2)))}
                 </div>
                 <div className="min-w-0 text-right">
-                  <p className="text-2xl font-semibold">{ArrivalTime(bus.departuretime, bus.duration)}</p>
+                  <p className="text-2xl font-semibold">{arrivalTime}</p>
                   <p className="wrap-break-words text-sm">{bus.cityto}</p>
                 </div>
               </div>

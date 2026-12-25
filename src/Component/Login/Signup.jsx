@@ -52,8 +52,8 @@ function Signup() {
   const [loading, setLoading] = useState(false)
   const [dialCode, setDialCode] = useState('91')
   const hasMobile = UserForm.mobile.length - 1 - dialCode.length >= 6
-  console.log('PhoneInput:', PhoneInput);
-  console.log('PhoneInput type:', typeof PhoneInput);
+  // console.log('PhoneInput:', PhoneInput);
+  // console.log('PhoneInput type:', typeof PhoneInput);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo) }, [photo])
 
   const handleChange = (e) => {

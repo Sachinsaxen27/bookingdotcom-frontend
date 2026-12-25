@@ -23,7 +23,7 @@ const demo = {
 export async function api(path, token, method = 'GET', body) {
 
   if (DEMO && !LIVE.includes(path)) {
-    console.log('DEMO API EXECUTED:', path);
+    // console.log('DEMO API EXECUTED:', path);
 
     if (path === '/profile' && method === 'PUT') {
       return (demo[path] = body);
@@ -49,7 +49,7 @@ export async function api(path, token, method = 'GET', body) {
 
   const url = `${BASE.replace(/\/+$/, '')}${path}`;
 
-  console.log('REAL BACKEND FETCH:', url);
+  // console.log('REAL BACKEND FETCH:', url);
 
   const res = await fetch(url, {
     method,
@@ -60,7 +60,7 @@ export async function api(path, token, method = 'GET', body) {
     ...(body ? { body: JSON.stringify(body) } : {})
   });
 
-  console.log('BACKEND RESPONSE:', res.status);
+  // console.log('BACKEND RESPONSE:', res.status);
 
   if (!res.ok) {
     throw new Error(`Request failed (${res.status})`);

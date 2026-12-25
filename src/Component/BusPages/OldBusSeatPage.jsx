@@ -29,7 +29,7 @@ function BusSeatPage({ isOpen, onClose, bus }) {
 
     const toggleSeat = (seatId, seatIndex, type) => {
         if (isBooked(seatIndex)) return;
-        console.log(selectedSeats)
+        // console.log(selectedSeats)
         setSelectedSeats((prev) =>
             prev.some((seat) => seat.id === seatId)
                 ? prev.filter((seat) => seat.id !== seatId)
@@ -287,7 +287,7 @@ function BusSeatPage({ isOpen, onClose, bus }) {
                                             )
                                         )
                                     })?.map((seat, index) => {
-                                        console.log(index)
+                                        // console.log(index)
                                         return <button
                                             key={index}
                                             type='button'
@@ -338,7 +338,7 @@ function BusSeatPage({ isOpen, onClose, bus }) {
 
     const GotoBillingPage = () => {
         const selectedSeatDetails = [selectedSeats, bus]
-        console.log(selectedSeatDetails)
+        // console.log(selectedSeatDetails)
         sessionStorage.setItem("SelectedSeatDetails", JSON.stringify(selectedSeatDetails))
         router('/passenger-billing-info')
     }
