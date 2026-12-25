@@ -30,12 +30,12 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 
 // export const getSeats = (busId, journeyDate) => request(`/seats?busId=${busId}&journeyDate=${journeyDate}`);
 export const getSeats = (busId, journeyDate, source, destination) =>
-  request(`/seats?${new URLSearchParams({ busId, journeyDate, source, destination })}`);
-export const createBooking = (payload) => request('/bookings', { method: 'POST', body: payload, auth: true });
-export const verifyPayment = (razorpayResponse) => request('/payments/verify', { method: 'POST', body: razorpayResponse, auth: true });
+  request(`seat-booking/seats?${new URLSearchParams({ busId, journeyDate, source, destination })}`);
+export const createBooking = (payload) => request('seat-booking/bookings', { method: 'POST', body: payload, auth: true });
+export const verifyPayment = (razorpayResponse) => request('seat-booking/payments/verify', { method: 'POST', body: razorpayResponse, auth: true });
 export const reportPaymentFailure = (bookingId, reason) =>
   request('/payments/failure', { method: 'POST', body: { bookingId, reason }, auth: true });
-export const getBooking = (bookingId) => request(`/bookings/${bookingId}`, { auth: true });
+export const getBooking = (bookingId) => request(`seat-booking/bookings/${bookingId}`, { auth: true });
 export const getMyBookings = (page = 1) => request(`seat-booking/bookings-list?page=${page}`, { auth: true });
 export const cancelBooking = (bookingId, reason) =>
-  request(`/bookings/${bookingId}/cancel`, { method: 'POST', body: { reason }, auth: true });
+  request(`seat-booking/bookings/${bookingId}/cancel`, { method: 'POST', body: { reason }, auth: true });
